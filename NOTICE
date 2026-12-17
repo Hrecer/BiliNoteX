@@ -1,0 +1,10 @@
+BiliNoteX is derived from BiliNote (https://github.com/JefferyHcool/BiliNote)
+by Jeffery Huang, licensed under the MIT License.
+
+Third-party components included in this project:
+
+- abogus.py (Douyin a_bogus parameter generator), derived from:
+  - https://github.com/JoeanAmier/TikTokDownloader (GNU General Public License v3.0)
+  - https://github.com/Evil0ctal/Douyin_TikTok_Download_API (Apache License 2.0)
+  - https://github.com/Johnserf-Seed/f2 (Apache License 2.0)
+  Included via upstream BiliNote (MIT License).
