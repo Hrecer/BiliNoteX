@@ -29,11 +29,15 @@ logger = get_logger(__name__)
 class BcutTranscriber(Transcriber):
     """必剪 语音识别接口"""
     headers = {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        # 默认的 python-requests UA 会被 B 站风控以 412 拦截，需伪装为浏览器
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Referer': 'https://www.bilibili.com/',
     }
 
     def __init__(self):
         self.session = requests.Session()
+        self.session.headers.update(self.headers)
         self.task_id = None
         self.__etags = []
         # 实例被 transcriber_provider 缓存复用，并发任务会交错读写上传会话状态
