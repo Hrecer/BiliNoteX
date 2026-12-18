@@ -433,10 +433,10 @@ const MarkdownViewer: FC<MarkdownViewerProps> = memo(({ status }) => {
   const handleMarkdownClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
     if (target.closest('a') || target.closest('.origin-link')) return
-    const li = target.closest('li') as HTMLElement | null
+    // 目录项形如 “- 1. 标题”，会被解析成 ul > li > ol > li 的嵌套列表，
+    // 点击文字命中的是内层 li，必须向上找到带 data-toc-target 的外层目录项
+    const li = target.closest<HTMLElement>('.press-toc-list > li')
     if (!li) return
-    const list = li.parentElement
-    if (!list?.classList.contains('press-toc-list')) return
     e.preventDefault()
     const targetId = li.dataset.tocTarget
     const heading = targetId ? document.getElementById(targetId) : null
