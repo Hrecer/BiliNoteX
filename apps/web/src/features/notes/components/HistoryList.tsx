@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import LazyImage from '@/components/LazyImage'
 import { FC, useState, useEffect, useMemo } from 'react'
 import Fuse from 'fuse.js'
+import { useUiStateStore } from '@/stores/uiStateStore'
 
 interface HistoryListProps {
   onSelect: (taskId: string) => void
@@ -28,8 +29,9 @@ const HistoryList: FC<HistoryListProps> = ({ onSelect, selectedId }) => {
   const tasks = useTaskStore(state => state.tasks)
   const removeTask = useTaskStore(state => state.removeTask)
   const baseURL = (String(import.meta.env.VITE_API_BASE_URL || 'api')).replace(/\/$/, '')
-  const [rawSearch, setRawSearch] = useState('')
-  const [search, setSearch] = useState('')
+  const rawSearch = useUiStateStore(state => state.historySearch)
+  const setRawSearch = useUiStateStore(state => state.setHistorySearch)
+  const [search, setSearch] = useState(rawSearch)
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null)
   const fuse = useMemo(
     () =>

@@ -9,6 +9,7 @@ import PressSpinner from '@/components/PressSpinner'
 import { toast } from 'react-hot-toast'
 import { useChatStore } from '@/stores/chatStore'
 import { useTaskStore } from '@/stores/taskStore'
+import { useUiStateStore } from '@/stores/uiStateStore'
 import { askQuestion, getChatStatus, indexTask, type ChatSource, type IndexStatus } from '@/lib/api/chat'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
@@ -71,12 +72,15 @@ export default function ChatPanel({
   mode,
   onModeChange,
 }: ChatPanelProps) {
-  const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [indexStatus, setIndexStatus] = useState<IndexStatus | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   // 不同版本使用独立的问答会话，历史消息按版本隔离
   const historyKey = conversationId || taskId
+  // 输入草稿跨路由保留（按会话隔离）
+  const input = useUiStateStore(state => state.chatDrafts[historyKey] ?? '')
+  const setChatDraft = useUiStateStore(state => state.setChatDraft)
+  const setInput = (value: string) => setChatDraft(historyKey, value)
 
   const storedMessages = useChatStore(state => state.chatHistory[historyKey])
   // ?? [] 每次都会生成新数组，用 useMemo 稳定引用，避免下游回调依赖反复变化
@@ -139,7 +143,7 @@ export default function ChatPanel({
       }
 
       addMessage(historyKey, { role: 'user', content: question })
-      setInput('')
+      setChatDraft(historyKey, '')
       setLoading(true)
       const controller = new AbortController()
       abortRef.current = controller
@@ -177,7 +181,7 @@ export default function ChatPanel({
         setLoading(false)
       }
     },
-    [loading, taskId, historyKey, versionId, versionMarkdown, currentTask, messages, addMessage],
+    [loading, taskId, historyKey, versionId, versionMarkdown, currentTask, messages, addMessage, setChatDraft],
   )
 
   const handleStop = useCallback(() => {

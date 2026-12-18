@@ -17,6 +17,7 @@ import 'katex/dist/katex.min.css'
 import 'github-markdown-css/github-markdown-light.css'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useTaskStore } from '@/stores/taskStore'
+import { useUiStateStore } from '@/stores/uiStateStore'
 import { noteStyles } from '@/constants/note'
 import { MarkdownHeader } from '@/features/notes/components/MarkdownHeader'
 import TranscriptViewer from '@/features/notes/components/TranscriptViewer'
@@ -359,7 +360,6 @@ function createMarkdownComponents(baseURL: string): Components {
 }
 
 const MarkdownViewer: FC<MarkdownViewerProps> = memo(({ status }) => {
-  const [currentVerId, setCurrentVerId] = useState<string>('')
   const [selectedContent, setSelectedContent] = useState<string>('')
   const [modelName, setModelName] = useState<string>('')
   const [style, setStyle] = useState<string>('')
@@ -371,9 +371,26 @@ const MarkdownViewer: FC<MarkdownViewerProps> = memo(({ status }) => {
   const taskStatus = currentTask?.status || 'PENDING'
   const retryTask = useTaskStore.getState().retryTask
   const isMultiVersion = Array.isArray(currentTask?.markdown)
-  const [showTranscribe, setShowTranscribe] = useState(false)
-  const [showChat, setShowChat] = useState<false | 'half' | 'full'>(false)
-  const [viewMode, setViewMode] = useState<'map' | 'preview'>('preview')
+  // 预览区视图状态按任务存入 UI store：进入设置页再返回可恢复所选版本、思维导图 / 原文参照 / AI 问答
+  const taskId = currentTask?.id ?? ''
+  const previewUi = useUiStateStore(state => (taskId ? state.previewByTask[taskId] : undefined))
+  const patchPreview = useUiStateStore(state => state.patchPreview)
+  const currentVerId = previewUi?.versionId ?? ''
+  const showChat = previewUi?.showChat ?? false
+  const showTranscribe = previewUi?.showTranscribe ?? false
+  const viewMode = previewUi?.viewMode ?? 'preview'
+  const setCurrentVerId = (id: string) => {
+    if (taskId) patchPreview(taskId, { versionId: id })
+  }
+  const setShowChat = (mode: false | 'half' | 'full') => {
+    if (taskId) patchPreview(taskId, { showChat: mode })
+  }
+  const setShowTranscribe = (show: boolean) => {
+    if (taskId) patchPreview(taskId, { showTranscribe: show })
+  }
+  const setViewMode = (mode: 'map' | 'preview') => {
+    if (taskId) patchPreview(taskId, { viewMode: mode })
+  }
   const markdownRef = useRef<HTMLDivElement>(null)
 
   // 标记「目录」下的列表，并按目录顺序给每个条目绑定对应章节的锚点 id
@@ -455,18 +472,22 @@ const MarkdownViewer: FC<MarkdownViewerProps> = memo(({ status }) => {
     if (!currentTask) return
 
     if (typeof currentTask.markdown === 'string') {
-      setCurrentVerId('') // 清空旧版本 ID
+      // 单版本任务重置可能残留的版本选择
+      if (useUiStateStore.getState().previewByTask[currentTask.id]?.versionId) {
+        patchPreview(currentTask.id, { versionId: '' })
+      }
       setModelName(currentTask.formData.model_name)
       setStyle(currentTask.formData.style || '')
       setCreateTime(currentTask.createdAt)
       setSelectedContent(currentTask.markdown)
     } else {
-      const latestVersion = [...currentTask.markdown].sort(
+      const versions = [...currentTask.markdown].sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-      )[0]
-
-      if (latestVersion) {
-        setCurrentVerId(latestVersion.ver_id)
+      )
+      const storedVerId = useUiStateStore.getState().previewByTask[currentTask.id]?.versionId
+      const chosen = versions.find(v => v.ver_id === storedVerId) || versions[0]
+      if (chosen && storedVerId !== chosen.ver_id) {
+        patchPreview(currentTask.id, { versionId: chosen.ver_id })
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在任务 id / 状态变化时恢复正文；currentTask 引用随状态轮询更新，加入依赖会覆盖用户当前选中的版本
@@ -484,14 +505,23 @@ const MarkdownViewer: FC<MarkdownViewerProps> = memo(({ status }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在版本 id / 任务切换时读取版本正文；currentTask 引用变化（如状态更新）不应重置用户正在查看的内容
   }, [currentVerId, currentTask?.id])
 
-  // 版本或任务切换时，退出依附于当前版本的视图（AI 问答 / 原文参照 / 思维导图）并回到预览顶部
+  // 版本或任务切换时，退出依附于当前版本的视图（AI 问答 / 原文参照 / 思维导图）并回到预览顶部；
+  // 首次挂载（例如从设置页返回）跳过，保留之前保存的视图状态
+  const lastViewKeyRef = useRef<string | null>(null)
   useEffect(() => {
-    setShowChat(false)
-    setShowTranscribe(false)
-    setViewMode('preview')
+    const key = `${taskId}::${currentVerId}`
+    if (lastViewKeyRef.current === null) {
+      lastViewKeyRef.current = key
+      return
+    }
+    if (lastViewKeyRef.current === key) return
+    lastViewKeyRef.current = key
+    if (taskId) {
+      patchPreview(taskId, { showChat: false, showTranscribe: false, viewMode: 'preview' })
+    }
     const viewport = markdownRef.current?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')
     if (viewport) viewport.scrollTop = 0
-  }, [currentVerId, currentTask?.id])
+  }, [currentVerId, taskId, patchPreview])
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(selectedContent)

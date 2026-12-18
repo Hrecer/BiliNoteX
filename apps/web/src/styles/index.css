@@ -1182,6 +1182,101 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+/* ============================ 面板收起 / 展开 ============================ */
+.press-panel-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--press-edge);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+.press-panel-toggle:hover,
+.press-panel-toggle:focus-visible {
+  background: var(--yellow);
+  outline: none;
+}
+.press-panel-toggle:active {
+  transform: translateY(1px);
+}
+.press-panel-toggle svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+.press-panel-collapsed-content {
+  display: none !important;
+}
+/* 收起后的窄条：顶部 56px 图标块与标题条对齐，下方纵向标题保持可识别性 */
+.press-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  user-select: none;
+  animation: press-rail-in 150ms ease-out;
+}
+.press-rail-head {
+  flex: none;
+  width: 100%;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-bottom: 2px solid var(--press-edge);
+}
+.press-rail-body {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+.press-rail-title {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  color: #fff;
+}
+.press-history-panel .press-rail-title {
+  color: var(--ink);
+}
+@keyframes press-rail-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* 仅在点击收起/展开时临时启用宽度过渡，拖拽分隔条仍保持跟手 */
+.press-frame[data-collapse-animating='true'] [data-slot='resizable-panel'] {
+  transition: flex-grow 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.press-frame [data-slot='resizable-handle'][data-panel-resize-handle-enabled='false'] {
+  pointer-events: none;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .press-frame[data-collapse-animating='true'] [data-slot='resizable-panel'],
+  .press-rail {
+    transition: none;
+    animation: none;
+  }
+}
 .press-history-search {
   height: 38px;
   width: 100%;

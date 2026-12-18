@@ -1,6 +1,7 @@
 "use client"
 
 import { useTaskStore } from "@/stores/taskStore"
+import { useUiStateStore } from "@/stores/uiStateStore"
 import { useEffect, useState, useRef } from "react"
 import { cn } from "@/lib/utils"
 import {ScrollArea} from "@/components/ui/scroll-area";
@@ -22,7 +23,10 @@ const TranscriptViewer = () => {
   const getCurrentTask = useTaskStore((state) => state.getCurrentTask)
   const currentTaskId = useTaskStore((state) => state.currentTaskId)
   const [task, setTask] = useState<Task | null>(null)
-  const [activeSegment, setActiveSegment] = useState<number | null>(null)
+  const activeSegment = useUiStateStore((state) =>
+    currentTaskId ? state.transcriptActiveByTask[currentTaskId] ?? null : null,
+  )
+  const setActiveSegment = useUiStateStore((state) => state.setTranscriptActive)
   const segmentRefs = useRef<(HTMLDivElement | null)[]>([])
 
   useEffect(() => {
@@ -36,7 +40,7 @@ const TranscriptViewer = () => {
   }
 
   const handleSegmentClick = (index: number) => {
-    setActiveSegment(index)
+    if (currentTaskId) setActiveSegment(currentTaskId, index)
     // Here you could add functionality to play the audio from this segment
   }
 

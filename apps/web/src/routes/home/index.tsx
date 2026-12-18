@@ -30,7 +30,7 @@ export const HomePage: FC = () => {
     <HomeLayout
       NoteForm={<NoteForm />}
       Preview={<MarkdownViewer status={status} />}
-      History={<HistoryPanel />}
+      History={panelProps => <HistoryPanel {...panelProps} />}
     />
   )
 }

@@ -224,6 +224,15 @@
 - 分隔条：`ResizableHandle` 为零宽热区（`w-0` + `after` 透明热区），**不画可见线**；可见的 2px 墨黑竖线由相邻面板左侧边框绘制，避免 125% DPI 下 2px 边框取整漏底出现白缝
 - 预览画布 `.press-preview-canvas`：白底、圆角 20px、overflow hidden；内部自行滚动
 
+**左栏与历史栏的收起 / 展开**
+
+- 两栏均可独立收起：标题条最右侧放 30px 圆形切换按钮 `.press-panel-toggle`（白底、2px 墨黑边、墨黑 `ChevronLeft`，悬停铬黄、按下位移 1px；带主题 Tooltip「收起新建笔记」/「收起生成历史」及 `aria-expanded`）
+- 收起后该栏变为 56px 固定宽窄条 `.press-rail`：顶部 56px 延续原标题条底色与 30px 黄色图标块（`press-rail-head`，底边 2px 墨黑）；下方白底 30px 圆形展开按钮（`ChevronRight`）+ 竖排标题 `.press-rail-title`（`writing-mode: vertical-rl`，12.5px/900，深蓝底白字、纸灰底墨字）；历史窄条在标题下方保留黄色计数徽标
+- 收起时原内容仅用 `display:none` 隐藏（`.press-panel-collapsed-content`），不卸载表单 / 历史列表，保留草稿与滚动状态
+- 布局行为：拖拽分隔条只能缩小到下限——左栏 `默认宽度的 70%`（`DRAG_MIN_LEFT = 24 × 0.7 = 16.8%`），历史栏 `默认宽度的 80%`（`DRAG_MIN_HISTORY = 17 × 0.8 = 13.6%`）；拖拽**不能**直接收起，收起 / 展开只能通过标题栏按钮触发
+- 收起时由 `PanelGroup.setLayout` 把面板设为 56px 对应的百分比（按容器宽度换算），并把该面板 `minSize` 临时切到收起尺寸；相邻分隔条在面板收起时禁用（`disabled`），避免拖拽把收起栏重新拉出；切换任一栏时另一栏宽度保持不变，仅预览区吸收宽度变化；重新展开恢复收起前的展开宽度
+- 动效：点击切换时 180ms `cubic-bezier(0.22, 0.61, 0.36, 1)` 过渡 `flex-grow`（`data-collapse-animating` 临时启用，拖拽分隔条不启用）；窄条内容 150ms 淡入；`prefers-reduced-motion` 下全部关闭
+
 ### 4.4 首页左栏 · 新建笔记（NoteForm）
 
 **结构（自上而下）**
@@ -285,7 +294,7 @@
 ### 4.5 首页中栏 · 生成历史
 
 - 外框 `aside.press-history-panel`：整体纸灰底；顶部 56px 钴蓝（`.press-panel-head`）
-- 标题条：黄色 30px 时钟图标块 + 白字「生成历史」+ 右侧 22px 黄色计数徽标（墨黑 2px 边，等宽数字）
+- 标题条：黄色 30px 时钟图标块 + 白字「生成历史」+ 22px 黄色计数徽标（墨黑 2px 边，等宽数字）+ 最右侧 30px 圆形收起按钮（同 4.3 面板切换按钮规范）
 - 列表：Radix `ScrollArea`（`min-h-0 flex-1`），内容 padding 12px；搜索框 `.press-history-search`：白底 2px 墨框胶囊、高 38px、12.5px、占位「搜索笔记标题...」；Fuse.js 模糊搜索，300ms 防抖
 - 历史卡片 `.press-history-card`：白底、1px `--line` 边、圆角 14px、padding 10px；悬停 `#fdf6dc` + `--line-2` 边；选中整卡为黄底（`.is-selected`，需 `.press-yellow-surface` 或并入选区反色表）
 - 卡片结构：封面缩略图 76×48（1px 细边、圆角 10px、`LazyImage`，加载/失败回退 `/placeholder.svg`）+ 标题（13px/700 最多两行，带主题 Tooltip）+ 状态胶囊（已完成 = 蓝底白字；失败 = 墨底黄字；进行中 = 墨 10% 底）+ 删除按钮（圆形 28px、`Trash`，悬停浅底）
@@ -378,6 +387,13 @@
 
 - 仅内存级：切页/切路由保留；刷新/关应用清空（明确不落盘）
 - 已覆盖：表单所有字段（含格式、视频理解参数、备注、模型/推理档位/风格、平台、URL）；任务加载后用户修改也保留
+- 首页 UI 状态存于内存级 `src/stores/uiStateStore.ts`，进入设置页等路由切换后返回保持、刷新重置：
+  - 三栏布局：手动拖拽宽度（仅拖拽结束/拖拽中记录，程序化收起/展开/恢复不覆盖）、左右栏收起状态
+  - 预览区（按任务隔离）：当前所选版本、思维导图 / 原文参照 / AI 问答视图状态；首次挂载跳过“切换版本/任务时重置视图”的逻辑，从而恢复上次视图
+  - 历史列表搜索词
+  - AI 问答输入草稿（按会话 key 隔离，发送后清空）
+  - 原文参照高亮片段（按任务隔离）
+- 面板布局恢复需兼容 React StrictMode 的 effect 双重执行：挂载恢复 effect 幂等重复应用同一目标布局；`onLayout` 不直接写保存宽度，避免初始默认布局覆盖已存值
 
 ### 5.5 空状态 / 错误 / 加载
 
